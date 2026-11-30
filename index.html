@@ -85,6 +85,11 @@ input[type=search]{background:var(--surface);border:1px solid var(--line);border
 .pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;color:var(--muted);font-size:12.5px}
 .empty{color:var(--muted);padding:24px 0;text-align:center}
 .foot{color:var(--muted);font-size:12px}
+.ket{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:0}
+.ket dt{font-weight:600}
+.ket dd{margin:0;min-width:0}
+.note{margin:12px 0 0;padding:10px 12px;background:var(--soft);border-radius:6px}
+@media (max-width:560px){.ket{grid-template-columns:1fr;gap:2px}.ket dd{margin-bottom:8px}}
 .gl{display:block;font-weight:600;margin-bottom:6px}
 input.big{width:100%;max-width:560px;min-height:42px;font-size:15px;padding:8px 12px}
 #gres{margin-top:12px}
@@ -115,6 +120,26 @@ input.big{width:100%;max-width:560px;min-height:42px;font-size:15px;padding:8px 
     <div id="gres" class="tablewrap" hidden></div>
   </section>
 
+  <section class="panel" aria-label="Keterangan">
+    <h2>Keterangan</h2>
+    <p class="hint">Cara membaca data di halaman ini.</p>
+    <dl class="ket">
+      <dt>DELIVERED</dt>
+      <dd>SMS konfirmasi berhasil sampai ke nomor nasabah.</dd>
+      <dt>NOT-DELIVERED</dt>
+      <dd>SMS gagal sampai ke nomor nasabah.</dd>
+      <dt>PENDING</dt>
+      <dd>SMS sudah dikirim, tetapi hasil pengirimannya belum dilaporkan.</dd>
+      <dt>NO STATUS</dt>
+      <dd>Belum ada laporan pengiriman untuk SMS ini (termasuk UNKNOWN STATUS).</dd>
+      <dt>Shared to CID</dt>
+      <dd>Berhasil verifikasi, on process di CID. Tanggal menunjukkan kapan data dibagikan ke CID.</dd>
+      <dt>F/up by CID</dt>
+      <dd>SMS gagal atau not-delivered, lalu ditelepon ulang oleh CID. Tanggal menunjukkan kapan CID menelepon.</dd>
+    </dl>
+    <p class="note" id="contact"></p>
+  </section>
+
   <section class="filters" aria-label="Filters">
     <div class="seg" role="group" aria-label="Product" id="prodseg"></div>
     <label class="f" for="month">Month <select id="month"></select></label>
@@ -126,8 +151,8 @@ input.big{width:100%;max-width:560px;min-height:42px;font-size:15px;padding:8px 
   <section class="panel">
     <div class="ph">
       <div>
-        <h2>Daily volume by batch date</h2>
-        <p class="hint">SMS sent per batch date, split by current application status. Batches that cover several days (for example 05–07 Jun) are plotted on their first day.</p>
+        <h2>Daily volume</h2>
+        <p class="hint">SMS per date, split by status. SMS that cover several days (for example 05–07 Jun) are plotted on their first day.</p>
       </div>
       <div class="seg" role="group" aria-label="Range" id="rangeseg"></div>
     </div>
@@ -137,26 +162,14 @@ input.big{width:100%;max-width:560px;min-height:42px;font-size:15px;padding:8px 
   </section>
 
   <div class="two">
-    <section class="panel"><h2>Application status by product</h2><p class="hint">Share of SMS by current status.</p><div id="byprod"></div></section>
+    <section class="panel"><h2>Application status by product</h2><p class="hint">Share of SMS by status.</p><div id="byprod"></div></section>
     <section class="panel"><h2>Delivery status</h2><p class="hint">Result of the SMS delivery report.</p><div id="bydeliv"></div></section>
-  </div>
-  <div class="two">
-    <section class="panel"><h2>SLA1 distribution</h2><p class="hint">Number of SMS by SLA1 value in the file (days).</p><div id="sla"></div></section>
-    <section class="panel"><h2>CID follow-up</h2><p class="hint">Whether the case was shared to the CID folder or followed up by CID.</p><div id="cid"></div></section>
+    <section class="panel"><h2>CID handling</h2><p class="hint">Cases handled by CID after the SMS.</p><div id="cid"></div></section>
   </div>
 
   <section class="panel">
     <h2>Monthly summary</h2><p class="hint">Rates are a share of all SMS in that month and product selection.</p>
     <div class="tablewrap"><table id="monthly"></table></div>
-  </section>
-
-  <section class="panel">
-    <div class="ph" style="margin-bottom:10px">
-      <div><h2>Case list</h2><p class="hint" style="margin:0">Filtered by the product and month above. To look up one application, use the search box at the top. Phone numbers are not stored on this page.</p></div>
-    </div>
-    <div class="chips" id="stchips" role="group" aria-label="Status"></div>
-    <div class="maxh" style="margin-top:10px"><table id="list"></table></div>
-    <div class="pager"><span id="pginfo"></span><button id="prev">Previous</button><button id="next">Next</button></div>
   </section>
 
   <p class="foot" id="checks"></p>
@@ -169,6 +182,7 @@ input.big{width:100%;max-width:560px;min-height:42px;font-size:15px;padding:8px 
 /* Row layout: 0 product, 1 month, 2 batch date, 3 batch label, 4 application no, 5 delivery, 6 delivery time, 7 SLA1, 8 status, 9 shared to CID, 10 follow-up by CID, 11 remarks */
 var STAT=[["APPROVE","Approve","var(--approve)"],["PROCESS","Process","var(--process)"],["REJECT","Reject","var(--reject)"],["CANCEL","Cancel","var(--cancel)"],["OTHER","Other","var(--other)"]];
 var PRODUCTS=["CC","PL","PF"];
+var CONTACT_EMAIL="";/* isi alamat email di sini, contoh: tim@perusahaan.com */
 var CHUNK=450;
 var MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={rows:[],prod:"ALL",month:"ALL",range:30,st:"ALL",q:"",page:0,srcText:"",version:0,local:null};
@@ -239,7 +253,6 @@ function renderKpis(c){
   var d=[["Total SMS",nf(c.n),"in selection",null],
     ["Delivered",f1(pct(c.del,c.n)),nf(c.del)+" delivered",null]];
   STAT.slice(0,4).forEach(function(s){d.push([s[1],nf(c[s[0]]),f1(pct(c[s[0]],c.n))+" of total",s[2]])});
-  d.push(["Avg SLA1",c.slaN?(c.slaSum/c.slaN).toFixed(1):"–","days, "+nf(c.slaN)+" cases",null]);
   $("kpis").innerHTML=d.map(function(k){return '<div class="kpi"><div class="l">'+(k[3]?'<span class="dot" style="background:'+k[3]+'"></span>':"")+esc(k[0])+'</div><div class="v">'+esc(k[1])+'</div><div class="s">'+esc(k[2])+'</div></div>'}).join("");
 }
 function renderDaily(rows){
@@ -249,7 +262,7 @@ function renderDaily(rows){
   var max=Math.max.apply(null,days.map(function(d){return by[d].n}).concat([1]));
   $("legend").innerHTML=STAT.map(function(s){return '<span><i class="dot" style="background:'+s[2]+'"></i>'+s[1]+'</span>'}).join("");
   $("ymax").textContent="Peak "+nf(max)+" SMS in a day";
-  if(!days.length){$("cols").innerHTML='<div class="empty" style="width:100%">No batches for this selection.</div>';$("xl").innerHTML="";return}
+  if(!days.length){$("cols").innerHTML='<div class="empty" style="width:100%">No data for this selection.</div>';$("xl").innerHTML="";return}
   $("cols").innerHTML=days.map(function(d){var o=by[d];
     var tip=dl(d)+": "+o.n+" SMS · "+STAT.map(function(s){return s[1]+" "+o[s[0]]}).join(", ");
     return '<div class="col" title="'+esc(tip)+'">'+STAT.map(function(s){return o[s[0]]?'<i style="height:'+(o[s[0]]/max*100)+'%;background:'+s[2]+'"></i>':""}).join("")+'</div>'}).join("");
@@ -272,40 +285,17 @@ function renderDeliv(rows){
   var items=Object.keys(m).sort(function(a,b){return m[b]-m[a]}).map(function(k){return[k,m[k],k==="DELIVERED"?"var(--approve)":(k==="NOT-DELIVERED"?"var(--reject)":"var(--cancel)")]});
   $("bydeliv").innerHTML=barList(items,rows.length,"var(--accent)");
 }
-function renderSla(rows){
-  var B=[["0–7",0,7],["8–14",8,14],["15–30",15,30],["31–60",31,60],["Over 60",61,1e9]],cnt=B.map(function(){return 0}),none=0;
-  rows.forEach(function(r){if(r[7]==null){none++;return}for(var i=0;i<B.length;i++)if(r[7]>=B[i][1]&&r[7]<=B[i][2]){cnt[i]++;break}});
-  var items=B.map(function(b,i){return[b[0],cnt[i]]});if(none)items.push(["No SLA1",none,"var(--cancel)"]);
-  $("sla").innerHTML=barList(items,rows.length,"var(--accent)");
-}
 function renderCid(rows){
-  var sh=0,fu=0,both=0;rows.forEach(function(r){var a=r[9]!=null,b=r[10]!=null;if(a)sh++;if(b)fu++;if(a&&b)both++});
-  $("cid").innerHTML=barList([["Shared to CID folder",sh],["Follow-up by CID",fu],["Both",both]],rows.length,"var(--accent)");
+  var sh=0,fu=0;rows.forEach(function(r){if(r[9]!=null)sh++;if(r[10]!=null)fu++});
+  $("cid").innerHTML=barList([["Shared to CID",sh],["F/up by CID",fu]],rows.length,"var(--accent)");
 }
 function renderMonthly(){
   var rows=S.rows.filter(function(r){return S.prod==="ALL"||r[0]===S.prod});
   var ms=Array.from(new Set(rows.map(function(r){return r[1]}))).sort();
-  var h='<thead><tr><th>Month</th><th>SMS</th><th>Delivered</th><th>Approve</th><th>Process</th><th>Reject</th><th>Cancel</th><th>Avg SLA1</th></tr></thead><tbody>';
+  var h='<thead><tr><th>Month</th><th>SMS</th><th>Delivered</th><th>Approve</th><th>Process</th><th>Reject</th><th>Cancel</th></tr></thead><tbody>';
   ms.forEach(function(m){var c=counts(rows.filter(function(r){return r[1]===m}));
-    h+='<tr'+(S.month===m?' style="background:var(--soft)"':'')+'><td>'+ml(m)+'</td><td>'+nf(c.n)+'</td><td>'+f1(pct(c.del,c.n))+'</td><td>'+f1(pct(c.APPROVE,c.n))+'</td><td>'+f1(pct(c.PROCESS,c.n))+'</td><td>'+f1(pct(c.REJECT,c.n))+'</td><td>'+f1(pct(c.CANCEL,c.n))+'</td><td>'+(c.slaN?(c.slaSum/c.slaN).toFixed(1):"–")+'</td></tr>'});
+    h+='<tr'+(S.month===m?' style="background:var(--soft)"':'')+'><td>'+ml(m)+'</td><td>'+nf(c.n)+'</td><td>'+f1(pct(c.del,c.n))+'</td><td>'+f1(pct(c.APPROVE,c.n))+'</td><td>'+f1(pct(c.PROCESS,c.n))+'</td><td>'+f1(pct(c.REJECT,c.n))+'</td><td>'+f1(pct(c.CANCEL,c.n))+'</td></tr>'});
   $("monthly").innerHTML=h+'</tbody>';
-}
-function renderList(rows){
-  var chips=$("stchips");chips.innerHTML="";
-  [["ALL","All",rows.length]].concat(STAT.map(function(s){return[s[0],s[1],rows.filter(function(r){return stKey(r[8])===s[0]}).length]})).forEach(function(x){
-    var b=document.createElement("button");b.textContent=x[1]+" "+nf(x[2]);b.setAttribute("aria-pressed",String(S.st===x[0]));b.onclick=function(){S.st=x[0];S.page=0;render()};chips.appendChild(b)});
-  var q=S.q.trim().toUpperCase();
-  var f=rows.filter(function(r){return(S.st==="ALL"||stKey(r[8])===S.st)&&(!q||r[4].toUpperCase().indexOf(q)>=0)});
-  f.sort(function(a,b){return b[2]<a[2]?-1:b[2]>a[2]?1:0});
-  var PS=25,pages=Math.max(1,Math.ceil(f.length/PS));if(S.page>=pages)S.page=pages-1;
-  var sl=f.slice(S.page*PS,S.page*PS+PS);
-  var h='<thead><tr><th class="l">Batch</th><th class="l">Product</th><th class="l">Application no.</th><th class="l">Delivery</th><th>SLA1</th><th class="l">Status</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th></tr></thead><tbody>';
-  if(!sl.length)h+='<tr><td colspan="8" class="empty">No cases match.</td></tr>';
-  sl.forEach(function(r){var k=stKey(r[8]),col=STAT.filter(function(s){return s[0]===k})[0][2];
-    h+='<tr><td class="l">'+esc(r[3])+'</td><td class="l">'+esc(r[0])+'</td><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[5])+'</td><td>'+(r[7]==null?"–":r[7])+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td></tr>'});
-  $("list").innerHTML=h+'</tbody>';
-  $("pginfo").textContent=f.length?("Showing "+(S.page*PS+1)+"–"+Math.min(f.length,S.page*PS+PS)+" of "+nf(f.length)):"0 cases";
-  $("prev").disabled=S.page<=0;$("next").disabled=S.page>=pages-1;
 }
 function renderChecks(){
   var seen={},dup=0,noT=0;S.rows.forEach(function(r){var k=r[0]+"|"+r[4];if(seen[k])dup++;seen[k]=1;if(r[6]==null)noT++});
@@ -317,9 +307,9 @@ function renderSearch(){
   var f=S.rows.filter(function(r){return r[4].toUpperCase().indexOf(q)>=0});
   box.hidden=false;
   if(!f.length){box.innerHTML='<div class="empty">No application number contains "'+esc($("gq").value.trim())+'".</div>';return}
-  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Batch</th><th class="l">Delivery</th><th class="l">Delivery time</th><th>SLA1</th><th class="l">Status</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
+  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Delivery</th><th class="l">Delivery time</th><th class="l">Status</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
   f.slice(0,10).forEach(function(r){var k=stKey(r[8]),col=STAT.filter(function(s){return s[0]===k})[0][2];
-    h+='<tr><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[3])+'</td><td class="l">'+esc(r[5])+'</td><td class="l">'+esc(r[6]?r[6].replace("T"," "):"–")+'</td><td>'+(r[7]==null?"–":r[7])+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td><td class="l">'+esc(r[11]||"–")+'</td></tr>'});
+    h+='<tr><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[5])+'</td><td class="l">'+esc(r[6]?r[6].replace("T"," "):"–")+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td><td class="l">'+esc(r[11]||"–")+'</td></tr>'});
   h+='</tbody></table>'+(f.length>10?'<div class="foot" style="margin-top:6px">Showing 10 of '+nf(f.length)+' matches. Type more of the number to narrow it down.</div>':'<div class="foot" style="margin-top:6px">'+f.length+' match'+(f.length>1?'es':'')+' found in all products and months.</div>');
   box.innerHTML=h;
 }
@@ -329,7 +319,8 @@ function render(){
   var rows=base(),c=counts(rows);
   $("rowcount").textContent=nf(rows.length)+" of "+nf(S.rows.length)+" rows";
   $("srcline").textContent=S.srcText;
-  renderKpis(c);renderDaily(rows);renderByProd(rows);renderDeliv(rows);renderSla(rows);renderCid(rows);renderMonthly();renderList(rows);renderChecks();renderSearch();
+  var ct=$("contact");ct.textContent="Jika ada ID yang tidak muncul, silakan kirim email"+(CONTACT_EMAIL?" ke "+CONTACT_EMAIL:"")+".";
+  renderKpis(c);renderDaily(rows);renderByProd(rows);renderDeliv(rows);renderCid(rows);renderMonthly();renderChecks();renderSearch();
 }
 
 /* ---------- notices ---------- */
@@ -360,8 +351,6 @@ $("file").addEventListener("change",async function(ev){
 });
 $("uploadbtn").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}});
 $("month").addEventListener("change",function(e){S.month=e.target.value;S.page=0;render()});
-$("prev").onclick=function(){S.page--;renderList(base())};
-$("next").onclick=function(){S.page++;renderList(base())};
 
 /* The upload button only shows when the address ends with #admin (only a local preview; it cannot change the live data) */
 function adminMode(){var on=location.hash==="#admin";$("uploadbtn").hidden=!on;$("file").hidden=!on}
@@ -372,7 +361,7 @@ window.addEventListener("hashchange",adminMode);adminMode();
     var r=await fetch("data.json",{cache:"no-cache"});S.rows=await r.json();
     var lb=S.rows.reduce(function(m,x){return x[2]>m?x[2]:m},"");
     var lm=r.headers.get("last-modified"),upd=lm?new Date(lm):null;
-    S.srcText="Latest batch "+(lb?dl(lb)+" "+lb.slice(0,4):"–")+(upd&&!isNaN(upd)?" · Data updated "+upd.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"")+" · "+nf(S.rows.length)+" rows";
+    S.srcText=(upd&&!isNaN(upd)?"Data updated "+upd.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})+" · ":"")+nf(S.rows.length)+" rows";
   }catch(e){S.rows=[];S.srcText="No data loaded. Upload an Excel file to begin."}
   render();
 })();
