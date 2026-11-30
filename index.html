@@ -85,6 +85,9 @@ input[type=search]{background:var(--surface);border:1px solid var(--line);border
 .pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;color:var(--muted);font-size:12.5px}
 .empty{color:var(--muted);padding:24px 0;text-align:center}
 .foot{color:var(--muted);font-size:12px}
+.gl{display:block;font-weight:600;margin-bottom:6px}
+input.big{width:100%;max-width:560px;min-height:42px;font-size:15px;padding:8px 12px}
+#gres{margin-top:12px}
 .maxh{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:6px}
 @media (max-width:520px){.hbar{grid-template-columns:54px 1fr 54px}.hbar.wide{grid-template-columns:96px 1fr 70px}.kpi .v{font-size:22px}}
 @media (prefers-reduced-motion:no-preference){.col i,.hbar .track i{transition:height .2s,width .2s}}
@@ -99,12 +102,18 @@ input[type=search]{background:var(--surface);border:1px solid var(--line);border
       <div class="sub" id="srcline">Loading data…</div>
     </div>
     <div class="actions">
-      <label class="btn primary" for="file" id="uploadbtn" tabindex="0">Check a new Excel file</label>
-      <input type="file" id="file" accept=".xlsx,.xlsm,.xls">
+      <label class="btn primary" for="file" id="uploadbtn" tabindex="0" hidden>Check a new Excel file</label>
+      <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
     </div>
   </header>
 
   <div id="notice" hidden></div>
+
+  <section class="panel" aria-label="Find an application">
+    <label for="gq" class="gl">Find an application</label>
+    <input type="search" id="gq" class="big" placeholder="Type an application number, e.g. CC2611040236" autocomplete="off">
+    <div id="gres" class="tablewrap" hidden></div>
+  </section>
 
   <section class="filters" aria-label="Filters">
     <div class="seg" role="group" aria-label="Product" id="prodseg"></div>
@@ -143,8 +152,7 @@ input[type=search]{background:var(--surface);border:1px solid var(--line);border
 
   <section class="panel">
     <div class="ph" style="margin-bottom:10px">
-      <div><h2>Case list</h2><p class="hint" style="margin:0">Filtered by the product and month above. Application numbers only; phone numbers are not stored on this page.</p></div>
-      <input type="search" id="q" placeholder="Search application no." aria-label="Search application number">
+      <div><h2>Case list</h2><p class="hint" style="margin:0">Filtered by the product and month above. To look up one application, use the search box at the top. Phone numbers are not stored on this page.</p></div>
     </div>
     <div class="chips" id="stchips" role="group" aria-label="Status"></div>
     <div class="maxh" style="margin-top:10px"><table id="list"></table></div>
@@ -303,12 +311,25 @@ function renderChecks(){
   var seen={},dup=0,noT=0;S.rows.forEach(function(r){var k=r[0]+"|"+r[4];if(seen[k])dup++;seen[k]=1;if(r[6]==null)noT++});
   $("checks").textContent="Data checks: "+nf(S.rows.length)+" rows loaded, "+nf(dup)+" repeated application numbers (kept as separate rows), "+nf(noT)+" rows without a delivery time.";
 }
+function renderSearch(){
+  var q=$("gq").value.trim().toUpperCase(),box=$("gres");
+  if(q.length<3){box.hidden=true;box.innerHTML="";return}
+  var f=S.rows.filter(function(r){return r[4].toUpperCase().indexOf(q)>=0});
+  box.hidden=false;
+  if(!f.length){box.innerHTML='<div class="empty">No application number contains "'+esc($("gq").value.trim())+'".</div>';return}
+  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Batch</th><th class="l">Delivery</th><th class="l">Delivery time</th><th>SLA1</th><th class="l">Status</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
+  f.slice(0,10).forEach(function(r){var k=stKey(r[8]),col=STAT.filter(function(s){return s[0]===k})[0][2];
+    h+='<tr><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[3])+'</td><td class="l">'+esc(r[5])+'</td><td class="l">'+esc(r[6]?r[6].replace("T"," "):"–")+'</td><td>'+(r[7]==null?"–":r[7])+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td><td class="l">'+esc(r[11]||"–")+'</td></tr>'});
+  h+='</tbody></table>'+(f.length>10?'<div class="foot" style="margin-top:6px">Showing 10 of '+nf(f.length)+' matches. Type more of the number to narrow it down.</div>':'<div class="foot" style="margin-top:6px">'+f.length+' match'+(f.length>1?'es':'')+' found in all products and months.</div>');
+  box.innerHTML=h;
+}
+$("gq").addEventListener("input",renderSearch);
 function render(){
   renderControls();
   var rows=base(),c=counts(rows);
   $("rowcount").textContent=nf(rows.length)+" of "+nf(S.rows.length)+" rows";
   $("srcline").textContent=S.srcText;
-  renderKpis(c);renderDaily(rows);renderByProd(rows);renderDeliv(rows);renderSla(rows);renderCid(rows);renderMonthly();renderList(rows);renderChecks();
+  renderKpis(c);renderDaily(rows);renderByProd(rows);renderDeliv(rows);renderSla(rows);renderCid(rows);renderMonthly();renderList(rows);renderChecks();renderSearch();
 }
 
 /* ---------- notices ---------- */
@@ -339,10 +360,12 @@ $("file").addEventListener("change",async function(ev){
 });
 $("uploadbtn").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}});
 $("month").addEventListener("change",function(e){S.month=e.target.value;S.page=0;render()});
-$("q").addEventListener("input",function(e){S.q=e.target.value;S.page=0;renderList(base())});
 $("prev").onclick=function(){S.page--;renderList(base())};
 $("next").onclick=function(){S.page++;renderList(base())};
 
+/* The upload button only shows when the address ends with #admin (only a local preview; it cannot change the live data) */
+function adminMode(){var on=location.hash==="#admin";$("uploadbtn").hidden=!on;$("file").hidden=!on}
+window.addEventListener("hashchange",adminMode);adminMode();
 /* ---------- start ---------- */
 (async function(){
   try{
