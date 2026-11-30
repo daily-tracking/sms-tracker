@@ -369,8 +369,10 @@ window.addEventListener("hashchange",adminMode);adminMode();
 /* ---------- start ---------- */
 (async function(){
   try{
-    var r=await fetch("data.json");S.rows=await r.json();
-    S.srcText="Data from file of 27 Nov 2026 · "+nf(S.rows.length)+" rows";
+    var r=await fetch("data.json",{cache:"no-cache"});S.rows=await r.json();
+    var lb=S.rows.reduce(function(m,x){return x[2]>m?x[2]:m},"");
+    var lm=r.headers.get("last-modified"),upd=lm?new Date(lm):null;
+    S.srcText="Latest batch "+(lb?dl(lb)+" "+lb.slice(0,4):"–")+(upd&&!isNaN(upd)?" · Data updated "+upd.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"")+" · "+nf(S.rows.length)+" rows";
   }catch(e){S.rows=[];S.srcText="No data loaded. Upload an Excel file to begin."}
   render();
 })();
