@@ -135,10 +135,6 @@ td.mono{font-weight:600;letter-spacing:.02em}
         <h1>SMS Confirmation Tracker</h1>
         <div class="sub" id="srcline">Loading data…</div>
       </div>
-      <div>
-        <label class="btn primary" for="file" id="uploadbtn" tabindex="0" hidden>Check a new Excel file</label>
-        <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
-      </div>
     </div>
     <div class="searchwrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -148,8 +144,6 @@ td.mono{font-weight:600;letter-spacing:.02em}
 </header>
 
 <main class="in">
-  <div id="notice" hidden></div>
-
   <section class="panel" id="gresbox" hidden><div id="gres" class="tablewrap"></div></section>
 
   <section class="panel" aria-label="Keterangan">
@@ -163,167 +157,19 @@ td.mono{font-weight:600;letter-spacing:.02em}
     </div>
     <p class="note" id="contact"></p>
   </section>
-
-  <section class="filters" aria-label="Filters">
-    <div class="seg" role="group" aria-label="Product" id="prodseg"></div>
-    <label class="f" for="month">Month <select id="month"></select></label>
-    <span class="foot" id="rowcount"></span>
-  </section>
-
-  <section class="kpis" id="kpis" aria-label="Key figures"></section>
-
-  <div class="grid2">
-    <section class="panel">
-      <div class="ph">
-        <div><h2>Daily volume</h2><p class="hint">SMS per date, split by Status LOS.</p></div>
-        <div class="seg" role="group" aria-label="Range" id="rangeseg"></div>
-      </div>
-      <div class="legend" id="legend"></div>
-      <div class="ymax" id="ymax"></div>
-      <div class="chartscroll"><div id="cols" class="cols" role="img" aria-label="Daily volume chart"></div><div id="xl" class="xl"></div></div>
-    </section>
-    <section class="panel"><h2>Status LOS by product</h2><p class="hint">Share of SMS by Status LOS.</p><div id="byprod"></div></section>
-  </div>
-
-  <div class="grid2b">
-    <section class="panel"><h2>Status Delivery</h2><p class="hint">Result of the SMS delivery report.</p><div id="bydeliv"></div></section>
-    <section class="panel"><h2>CID handling</h2><p class="hint">Cases handled by CID after the SMS.</p><div id="cid"></div></section>
-  </div>
-
-  <section class="panel">
-    <h2>Monthly summary</h2><p class="hint">Rates are a share of all SMS in that month and product selection.</p>
-    <div class="tablewrap"><table id="monthly"></table></div>
-  </section>
-
-  <p class="foot" id="checks"></p>
 </main>
 
-<script src="xlsx.full.min.js"></script>
 <script>
 (function(){
 "use strict";
-/* Row layout: 0 product, 1 month, 2 batch date, 3 batch label, 4 application no, 5 delivery, 6 delivery time, 7 SLA1, 8 status, 9 shared to CID, 10 follow-up by CID, 11 remarks */
-var STAT=[["APPROVE","Approve","var(--approve)"],["PROCESS","Process","var(--process)"],["REJECT","Reject","var(--reject)"],["CANCEL","Cancel","var(--cancel)"],["OTHER","Other","var(--other)"]];
-var PRODUCTS=["CC","PL","PF"];
 var CONTACT_EMAIL="";/* isi alamat email di sini, contoh: tim@perusahaan.com */
-var CHUNK=450;
-var MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-var S={rows:[],prod:"ALL",month:"ALL",range:30,st:"ALL",q:"",page:0,srcText:"",version:0,local:null};
+var STAT=[["APPROVE","Approve","var(--approve)"],["PROCESS","Process","var(--process)"],["REJECT","Reject","var(--reject)"],["CANCEL","Cancel","var(--cancel)"],["OTHER","Other","var(--other)"]];
+var S={rows:[]};
 var $=function(id){return document.getElementById(id)};
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function stKey(u){return /^(APPROVE|PROCESS|REJECT|CANCEL)$/.test(u)?u:"OTHER"}
-function pct(a,b){return b?(a/b*100):0}
-function f1(n){return n.toFixed(1)+"%"}
 function nf(n){return n.toLocaleString("en-US")}
-function p2(n){return String(n).padStart(2,"0")}
-function isoLocal(d){d=new Date(Math.round(d.getTime()/1000)*1000);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())}
-function ml(m){var a=m.split("-");return MONTHS[+a[1]-1]+" "+a[0]}
-function dl(d){var a=d.split("-");return a[2]+" "+MONTHS[+a[1]-1]}
-
-/* ---------- Excel parsing (same cleaning as the built-in snapshot) ---------- */
-function cl(v){if(v==null)return null;if(typeof v==="string"){v=v.trim();return(v===""||v==="-")?null:v}return v}
-function parseWorkbook(wb){
-  var out=[];
-  wb.SheetNames.forEach(function(name){
-    var p=name.trim().toUpperCase(); if(PRODUCTS.indexOf(p)<0)return;
-    var recs=XLSX.utils.sheet_to_json(wb.Sheets[name],{defval:null,raw:true});
-    recs.forEach(function(r0){
-      var r={};Object.keys(r0).forEach(function(k){r[k.trim().toLowerCase()]=r0[k]});
-      var app=cl(r["no. aplikasi"]); if(!app)return;
-      var src=String(r["source.name"]||""), m=src.match(/_(\d{2})(\d{2})\.xls/i), mon=m?("20"+m[2]+"-"+m[1]):null;
-      var lab=r["source.date"], bd=null;
-      if(lab instanceof Date){bd=isoLocal(lab).slice(0,10);lab=dl(bd)+" "+bd.slice(0,4);if(!mon)mon=bd.slice(0,7)}
-      else{
-        lab=String(lab==null?"":lab).trim();
-        var dm=lab.match(/(\d{1,2})/);
-        if(!mon){var mm=lab.match(/([A-Za-z]{3})[a-z]*\s*(\d{4})/);if(mm){var ix=MONTHS.findIndex(function(x){return x.toLowerCase()===mm[1].toLowerCase()});if(ix>=0)mon=mm[2]+"-"+p2(ix+1)}}
-        if(mon&&dm)bd=mon+"-"+p2(+dm[1]);
-      }
-      if(!bd)bd=mon?mon+"-01":"1970-01-01";
-      if(!mon)mon=bd.slice(0,7);
-      var t=r["time_delivery"];
-      if(t instanceof Date)t=isoLocal(t);
-      else if(typeof t==="string"){var d=new Date(t.trim().replace(" ","T"));t=isNaN(d)?null:isoLocal(d)}
-      else t=null;
-      var sl=r["sla1"]; sl=(typeof sl==="number"&&isFinite(sl))?Math.round(sl):null;
-      var sh=cl(r["sharefolder cid"]); if(sh instanceof Date)sh=dl(isoLocal(sh).slice(0,10));
-      var fu=cl(r["f/up by cid"]); if(fu instanceof Date)fu=dl(isoLocal(fu).slice(0,10));
-      out.push([p,mon,bd,lab,String(app).trim(),cl(r["status_delivery"])||"NO STATUS",t,sl,cl(r["update_status"])||"BLANK",sh==null?null:String(sh),fu==null?null:String(fu),cl(r["remarks"])]);
-    });
-  });
-  return out;
-}
-
-/* ---------- filtering ---------- */
-function base(){return S.rows.filter(function(r){return(S.prod==="ALL"||r[0]===S.prod)&&(S.month==="ALL"||r[1]===S.month)})}
-function counts(rows){var c={n:rows.length,del:0,APPROVE:0,PROCESS:0,REJECT:0,CANCEL:0,OTHER:0,slaSum:0,slaN:0};
-  rows.forEach(function(r){if(r[5]==="DELIVERED")c.del++;c[stKey(r[8])]++;if(r[7]!=null){c.slaSum+=r[7];c.slaN++}});return c}
-
-/* ---------- rendering ---------- */
-function renderControls(){
-  var seg=$("prodseg");seg.innerHTML="";
-  ["ALL"].concat(PRODUCTS).forEach(function(p){var b=document.createElement("button");b.textContent=p==="ALL"?"All products":p;b.setAttribute("aria-pressed",String(S.prod===p));b.onclick=function(){S.prod=p;S.page=0;render()};seg.appendChild(b)});
-  var months=Array.from(new Set(S.rows.map(function(r){return r[1]}))).sort();
-  var sel=$("month"),cur=S.month;sel.innerHTML="";
-  var o=document.createElement("option");o.value="ALL";o.textContent="All months";sel.appendChild(o);
-  months.forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=ml(m);sel.appendChild(o)});
-  if(cur!=="ALL"&&months.indexOf(cur)<0)S.month=cur="ALL";
-  sel.value=cur;
-  var rs=$("rangeseg");rs.innerHTML="";
-  [[14,"14 days"],[30,"30 days"],[0,"All"]].forEach(function(x){var b=document.createElement("button");b.textContent=x[1];b.setAttribute("aria-pressed",String(S.range===x[0]));b.onclick=function(){S.range=x[0];render()};rs.appendChild(b)});
-}
-function renderKpis(c){
-  var d=[["Total SMS",nf(c.n),"in selection",null],
-    ["Delivered",f1(pct(c.del,c.n)),nf(c.del)+" delivered",null]];
-  STAT.slice(0,4).forEach(function(s){d.push([s[1],nf(c[s[0]]),f1(pct(c[s[0]],c.n))+" of total",s[2]])});
-  $("kpis").innerHTML=d.map(function(k){return '<div class="kpi"><div class="l">'+(k[3]?'<span class="dot" style="background:'+k[3]+'"></span>':"")+esc(k[0])+'</div><div class="v">'+esc(k[1])+'</div><div class="s">'+esc(k[2])+'</div></div>'}).join("");
-}
-function renderDaily(rows){
-  var by={};rows.forEach(function(r){var o=by[r[2]]||(by[r[2]]={APPROVE:0,PROCESS:0,REJECT:0,CANCEL:0,OTHER:0,n:0});o[stKey(r[8])]++;o.n++});
-  var days=Object.keys(by).sort();
-  if(S.range)days=days.slice(-S.range);
-  var max=Math.max.apply(null,days.map(function(d){return by[d].n}).concat([1]));
-  $("legend").innerHTML=STAT.map(function(s){return '<span><i class="dot" style="background:'+s[2]+'"></i>'+s[1]+'</span>'}).join("");
-  $("ymax").textContent="Peak "+nf(max)+" SMS in a day";
-  if(!days.length){$("cols").innerHTML='<div class="empty" style="width:100%">No data for this selection.</div>';$("xl").innerHTML="";return}
-  $("cols").innerHTML=days.map(function(d){var o=by[d];
-    var tip=dl(d)+": "+o.n+" SMS · "+STAT.map(function(s){return s[1]+" "+o[s[0]]}).join(", ");
-    return '<div class="col" title="'+esc(tip)+'">'+STAT.map(function(s){return o[s[0]]?'<i style="height:'+(o[s[0]]/max*100)+'%;background:'+s[2]+'"></i>':""}).join("")+'</div>'}).join("");
-  var k=Math.ceil(days.length/9);
-  $("xl").innerHTML=days.map(function(d,i){return '<span>'+((i%k===0)?esc(dl(d).replace(" "," ")):"")+'</span>'}).join("");
-}
-function stack(c,total){return STAT.map(function(s){return c[s[0]]?'<i title="'+s[1]+' '+c[s[0]]+'" style="width:'+pct(c[s[0]],total)+'%;background:'+s[2]+'"></i>':""}).join("")}
-function renderByProd(rows){
-  var html="";
-  PRODUCTS.forEach(function(p){var c=counts(rows.filter(function(r){return r[0]===p}));if(!c.n)return;
-    html+='<div class="hbar"><span class="nm">'+p+'</span><div class="track">'+stack(c,c.n)+'</div><span class="n">'+nf(c.n)+'</span></div>'});
-  $("byprod").innerHTML=(html||'<div class="empty">No data.</div>')+'<div class="legend" style="margin:10px 0 0">'+STAT.map(function(s){return '<span><i class="dot" style="background:'+s[2]+'"></i>'+s[1]+'</span>'}).join("")+'</div>';
-}
-function barList(items,total,color){
-  var max=Math.max.apply(null,items.map(function(i){return i[1]}).concat([1]));
-  return items.length?items.map(function(i){return '<div class="hbar wide"><span class="nm" title="'+esc(i[0])+'">'+esc(i[0])+'</span><div class="track"><i style="width:'+(i[1]/max*100)+'%;background:'+(i[2]||color)+'"></i></div><span class="n">'+nf(i[1])+' · '+Math.round(pct(i[1],total))+'%</span></div>'}).join(""):'<div class="empty">No data.</div>';
-}
-function renderDeliv(rows){
-  var m={};rows.forEach(function(r){m[r[5]]=(m[r[5]]||0)+1});
-  var items=Object.keys(m).sort(function(a,b){return m[b]-m[a]}).map(function(k){return[k,m[k],k==="DELIVERED"?"var(--approve)":(k==="NOT-DELIVERED"?"var(--reject)":"var(--cancel)")]});
-  $("bydeliv").innerHTML=barList(items,rows.length,"var(--accent)");
-}
-function renderCid(rows){
-  var sh=0,fu=0;rows.forEach(function(r){if(r[9]!=null)sh++;if(r[10]!=null)fu++});
-  $("cid").innerHTML=barList([["SHARED TO CID",sh],["F/UP BY CID",fu]],rows.length,"var(--accent)");
-}
-function renderMonthly(){
-  var rows=S.rows.filter(function(r){return S.prod==="ALL"||r[0]===S.prod});
-  var ms=Array.from(new Set(rows.map(function(r){return r[1]}))).sort();
-  var h='<thead><tr><th>Month</th><th>SMS</th><th>Delivered</th><th>Approve</th><th>Process</th><th>Reject</th><th>Cancel</th></tr></thead><tbody>';
-  ms.forEach(function(m){var c=counts(rows.filter(function(r){return r[1]===m}));
-    h+='<tr'+(S.month===m?' style="background:var(--soft)"':'')+'><td>'+ml(m)+'</td><td>'+nf(c.n)+'</td><td>'+f1(pct(c.del,c.n))+'</td><td>'+f1(pct(c.APPROVE,c.n))+'</td><td>'+f1(pct(c.PROCESS,c.n))+'</td><td>'+f1(pct(c.REJECT,c.n))+'</td><td>'+f1(pct(c.CANCEL,c.n))+'</td></tr>'});
-  $("monthly").innerHTML=h+'</tbody>';
-}
-function renderChecks(){
-  var seen={},dup=0,noT=0;S.rows.forEach(function(r){var k=r[0]+"|"+r[4];if(seen[k])dup++;seen[k]=1;if(r[6]==null)noT++});
-  $("checks").textContent="Data checks: "+nf(S.rows.length)+" rows loaded, "+nf(dup)+" repeated application numbers (kept as separate rows), "+nf(noT)+" rows without a delivery time.";
-}
+function stKey(u){return /^(APPROVE|PROCESS|REJECT|CANCEL)$/.test(u)?u:"OTHER"}
+/* Row layout: 0 product, 1 month, 2 batch date, 3 batch label, 4 application no, 5 delivery, 6 delivery time, 7 SLA, 8 status, 9 shared to CID, 10 follow-up by CID, 11 remarks */
 function delCol(v){return v==="DELIVERED"?"var(--approve)":v==="NOT-DELIVERED"?"var(--reject)":v==="PENDING"?"var(--process)":"var(--cancel)"}
 function renderSearch(){
   var q=$("gq").value.trim().toUpperCase(),box=$("gres"),gb=$("gresbox");
@@ -338,56 +184,15 @@ function renderSearch(){
   box.innerHTML=h;
 }
 $("gq").addEventListener("input",renderSearch);
-function render(){
-  renderControls();
-  var rows=base(),c=counts(rows);
-  $("rowcount").textContent=nf(rows.length)+" of "+nf(S.rows.length)+" rows";
-  $("srcline").textContent=S.srcText;
-  var ct=$("contact");ct.textContent="Jika ada ID yang tidak muncul, silakan kirim email"+(CONTACT_EMAIL?" ke "+CONTACT_EMAIL:"")+".";
-  renderKpis(c);renderDaily(rows);renderByProd(rows);renderDeliv(rows);renderCid(rows);renderMonthly();renderChecks();renderSearch();
-}
 
-/* ---------- notices ---------- */
-function notice(html,cls,btns){
-  var n=$("notice");n.className="notice"+(cls?" "+cls:"");n.hidden=!html;n.innerHTML="";
-  if(!html)return;
-  var s=document.createElement("span");s.textContent=html;n.appendChild(s);
-  (btns||[]).forEach(function(b){var e=document.createElement("button");e.textContent=b[0];if(b[2])e.className="primary";e.onclick=b[1];n.appendChild(e)});
-}
-
-/* ---------- upload ---------- */
-$("file").addEventListener("change",async function(ev){
-  var f=ev.target.files[0];if(!f)return;
-  notice("Reading "+f.name+"…");
-  try{
-    var buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:"array",cellDates:true});
-    var rows=parseWorkbook(wb);
-    if(!rows.length){notice("No rows found. The workbook needs sheets named CC, PL or PF with the usual columns (No. Aplikasi, status_delivery, update_status, SLA1).","err");return}
-    S.rows=rows;S.page=0;S.month="ALL";
-    S.srcText="Preview from "+f.name+" · "+nf(rows.length)+" rows";
-    render();
-    notice(nf(rows.length)+" rows read from "+f.name+". This is a preview on your screen only. To update the live page, download data.json and replace the file on your hosting.","",[["Download data.json",function(){
-      var blob=new Blob([JSON.stringify(rows)],{type:"application/json"}),a=document.createElement("a");
-      a.href=URL.createObjectURL(blob);a.download="data.json";document.body.appendChild(a);a.click();a.remove();
-    },true]]);
-  }catch(e){notice("Could not read that file. Check that it is an Excel workbook (.xlsx).","err")}
-  ev.target.value="";
-});
-$("uploadbtn").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}});
-$("month").addEventListener("change",function(e){S.month=e.target.value;S.page=0;render()});
-
-/* The upload button only shows when the address ends with #admin (only a local preview; it cannot change the live data) */
-function adminMode(){var on=location.hash==="#admin";$("uploadbtn").hidden=!on;$("file").hidden=!on}
-window.addEventListener("hashchange",adminMode);adminMode();
-/* ---------- start ---------- */
+var ct=$("contact");ct.textContent="Jika ada ID yang tidak muncul, silakan kirim email"+(CONTACT_EMAIL?" ke "+CONTACT_EMAIL:"")+".";
 (async function(){
   try{
-    var r=await fetch("data.json",{cache:"no-cache"});S.rows=await r.json();
-    var lb=S.rows.reduce(function(m,x){return x[2]>m?x[2]:m},"");
+    var r=await fetch("../data.json",{cache:"no-cache"});S.rows=await r.json();
     var lm=r.headers.get("last-modified"),upd=lm?new Date(lm):null;
-    S.srcText=(upd&&!isNaN(upd)?"Data updated "+upd.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})+" · ":"")+nf(S.rows.length)+" rows";
-  }catch(e){S.rows=[];S.srcText=""}
-  render();
+    $("srcline").textContent=(upd&&!isNaN(upd)?"Data updated "+upd.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})+" · ":"")+nf(S.rows.length)+" rows";
+  }catch(e){$("srcline").textContent=""}
+  renderSearch();
 })();
 })();
 </script>
