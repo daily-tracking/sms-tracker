@@ -158,8 +158,8 @@ td.mono{font-weight:600;letter-spacing:.02em}
       <div class="kitem"><i class="dot" style="background:var(--reject)"></i><div><b>NOT-DELIVERED</b><span>SMS gagal sampai ke nomor nasabah.</span></div></div>
       <div class="kitem"><i class="dot" style="background:var(--process)"></i><div><b>PENDING</b><span>SMS sudah dikirim, tetapi hasil pengirimannya belum dilaporkan.</span></div></div>
       <div class="kitem"><i class="dot" style="background:var(--cancel)"></i><div><b>NO STATUS</b><span>Belum ada laporan pengiriman untuk SMS ini (termasuk UNKNOWN STATUS).</span></div></div>
-      <div class="kitem"><i class="dot" style="background:var(--accent)"></i><div><b>Shared to CID</b><span>Berhasil verifikasi, on process di CID.</span></div></div>
-      <div class="kitem"><i class="dot" style="background:var(--other)"></i><div><b>F/up by CID</b><span>SMS gagal atau not-delivered, lalu ditelepon ulang oleh CID.</span></div></div>
+      <div class="kitem"><i class="dot" style="background:var(--accent)"></i><div><b>SHARED TO CID</b><span>Berhasil verifikasi, on process di CID.</span></div></div>
+      <div class="kitem"><i class="dot" style="background:var(--other)"></i><div><b>F/UP BY CID</b><span>SMS gagal kirim untuk di follow up oleh CID.</span></div></div>
     </div>
     <p class="note" id="contact"></p>
   </section>
@@ -310,7 +310,7 @@ function renderDeliv(rows){
 }
 function renderCid(rows){
   var sh=0,fu=0;rows.forEach(function(r){if(r[9]!=null)sh++;if(r[10]!=null)fu++});
-  $("cid").innerHTML=barList([["Shared to CID",sh],["F/up by CID",fu]],rows.length,"var(--accent)");
+  $("cid").innerHTML=barList([["SHARED TO CID",sh],["F/UP BY CID",fu]],rows.length,"var(--accent)");
 }
 function renderMonthly(){
   var rows=S.rows.filter(function(r){return S.prod==="ALL"||r[0]===S.prod});
@@ -324,15 +324,16 @@ function renderChecks(){
   var seen={},dup=0,noT=0;S.rows.forEach(function(r){var k=r[0]+"|"+r[4];if(seen[k])dup++;seen[k]=1;if(r[6]==null)noT++});
   $("checks").textContent="Data checks: "+nf(S.rows.length)+" rows loaded, "+nf(dup)+" repeated application numbers (kept as separate rows), "+nf(noT)+" rows without a delivery time.";
 }
+function delCol(v){return v==="DELIVERED"?"var(--approve)":v==="NOT-DELIVERED"?"var(--reject)":v==="PENDING"?"var(--process)":"var(--cancel)"}
 function renderSearch(){
   var q=$("gq").value.trim().toUpperCase(),box=$("gres"),gb=$("gresbox");
   if(q.length<3){gb.hidden=true;box.innerHTML="";return}
   var f=S.rows.filter(function(r){return r[4].toUpperCase().indexOf(q)>=0});
   gb.hidden=false;
   if(!f.length){box.innerHTML='<div class="empty">No application number contains "'+esc($("gq").value.trim())+'".</div>';return}
-  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Status Delivery</th><th class="l">Delivery time</th><th class="l">Status LOS</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
+  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Status Delivery</th><th class="l">Delivery time</th><th class="l">SLA</th><th class="l">Status LOS</th><th class="l">Shared to CID</th><th class="l">Untuk di F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
   f.slice(0,10).forEach(function(r){var k=stKey(r[8]),col=STAT.filter(function(s){return s[0]===k})[0][2];
-    h+='<tr><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[5])+'</td><td class="l">'+esc(r[6]?r[6].replace("T"," "):"–")+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td><td class="l">'+esc(r[11]||"–")+'</td></tr>'});
+    h+='<tr><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[0])+'</td><td class="l" style="color:'+delCol(r[5])+';font-weight:600">'+esc(r[5])+'</td><td class="l">'+esc(r[6]?r[6].replace("T"," "):"–")+'</td><td class="l">'+(r[7]==null?"–":esc(r[7]))+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td><td class="l">'+esc(r[11]||"–")+'</td></tr>'});
   h+='</tbody></table>'+(f.length>10?'<div class="foot" style="margin-top:6px">Showing 10 of '+nf(f.length)+' matches. Type more of the number to narrow it down.</div>':'<div class="foot" style="margin-top:6px">'+f.length+' match'+(f.length>1?'es':'')+' found in all products and months.</div>');
   box.innerHTML=h;
 }
