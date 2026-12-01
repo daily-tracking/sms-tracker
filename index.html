@@ -175,18 +175,18 @@ td.mono{font-weight:600;letter-spacing:.02em}
   <div class="grid2">
     <section class="panel">
       <div class="ph">
-        <div><h2>Daily volume</h2><p class="hint">SMS per date, split by status.</p></div>
+        <div><h2>Daily volume</h2><p class="hint">SMS per date, split by Status LOS.</p></div>
         <div class="seg" role="group" aria-label="Range" id="rangeseg"></div>
       </div>
       <div class="legend" id="legend"></div>
       <div class="ymax" id="ymax"></div>
       <div class="chartscroll"><div id="cols" class="cols" role="img" aria-label="Daily volume chart"></div><div id="xl" class="xl"></div></div>
     </section>
-    <section class="panel"><h2>Status by product</h2><p class="hint">Share of SMS by status.</p><div id="byprod"></div></section>
+    <section class="panel"><h2>Status LOS by product</h2><p class="hint">Share of SMS by Status LOS.</p><div id="byprod"></div></section>
   </div>
 
   <div class="grid2b">
-    <section class="panel"><h2>Delivery status</h2><p class="hint">Result of the SMS delivery report.</p><div id="bydeliv"></div></section>
+    <section class="panel"><h2>Status Delivery</h2><p class="hint">Result of the SMS delivery report.</p><div id="bydeliv"></div></section>
     <section class="panel"><h2>CID handling</h2><p class="hint">Cases handled by CID after the SMS.</p><div id="cid"></div></section>
   </div>
 
@@ -330,7 +330,7 @@ function renderSearch(){
   var f=S.rows.filter(function(r){return r[4].toUpperCase().indexOf(q)>=0});
   gb.hidden=false;
   if(!f.length){box.innerHTML='<div class="empty">No application number contains "'+esc($("gq").value.trim())+'".</div>';return}
-  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Delivery</th><th class="l">Delivery time</th><th class="l">Status</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
+  var h='<table><thead><tr><th class="l">Application no.</th><th class="l">Product</th><th class="l">Status Delivery</th><th class="l">Delivery time</th><th class="l">Status LOS</th><th class="l">Shared to CID</th><th class="l">F/up by CID</th><th class="l">Remarks</th></tr></thead><tbody>';
   f.slice(0,10).forEach(function(r){var k=stKey(r[8]),col=STAT.filter(function(s){return s[0]===k})[0][2];
     h+='<tr><td class="l mono">'+esc(r[4])+'</td><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[5])+'</td><td class="l">'+esc(r[6]?r[6].replace("T"," "):"–")+'</td><td class="l"><span class="pill"><i class="dot" style="background:'+col+'"></i>'+esc(r[8])+'</span></td><td class="l">'+esc(r[9]||"–")+'</td><td class="l">'+esc(r[10]||"–")+'</td><td class="l">'+esc(r[11]||"–")+'</td></tr>'});
   h+='</tbody></table>'+(f.length>10?'<div class="foot" style="margin-top:6px">Showing 10 of '+nf(f.length)+' matches. Type more of the number to narrow it down.</div>':'<div class="foot" style="margin-top:6px">'+f.length+' match'+(f.length>1?'es':'')+' found in all products and months.</div>');
