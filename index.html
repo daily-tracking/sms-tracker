@@ -222,6 +222,22 @@ function dl(d){var a=d.split("-");return a[2]+" "+MONTHS[+a[1]-1]}
 
 /* ---------- Excel parsing (same cleaning as the built-in snapshot) ---------- */
 function cl(v){if(v==null)return null;if(typeof v==="string"){v=v.trim();return(v===""||v==="-")?null:v}return v}
+function mkTs(y,mo,d,h,mi,sc){
+  y=+y;mo=+mo;d=+d;
+  if(mo>12&&d<=12){var x=mo;mo=d;d=x}
+  if(!(y>1990&&mo>=1&&mo<=12&&d>=1&&d<=31))return null;
+  return y+"-"+p2(mo)+"-"+p2(d)+"T"+p2(+h||0)+":"+p2(+mi||0)+":"+p2(+sc||0);
+}
+/* Reads dates written as dd-mm-yyyy, dd/mm/yyyy, yyyy-mm-dd, with or without time, plus real Excel dates */
+function parseTs(v){
+  if(v instanceof Date)return isNaN(v)?null:isoLocal(v);
+  if(typeof v!=="string")return null;
+  var s=v.trim(),m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if(m)return mkTs(m[3],m[2],m[1],m[4],m[5],m[6]);
+  m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m)return mkTs(m[1],m[2],m[3],m[4],m[5],m[6]);
+  return null;
+}
 function parseWorkbook(wb){
   var out=[];
   wb.SheetNames.forEach(function(name){
@@ -230,21 +246,23 @@ function parseWorkbook(wb){
     recs.forEach(function(r0){
       var r={};Object.keys(r0).forEach(function(k){r[k.trim().toLowerCase()]=r0[k]});
       var app=cl(r["no. aplikasi"]); if(!app)return;
+      var t=parseTs(r["time_delivery"]);
       var src=String(r["source.name"]||""), m=src.match(/_(\d{2})(\d{2})\.xls/i), mon=m?("20"+m[2]+"-"+m[1]):null;
       var lab=r["source.date"], bd=null;
-      if(lab instanceof Date){bd=isoLocal(lab).slice(0,10);lab=dl(bd)+" "+bd.slice(0,4);if(!mon)mon=bd.slice(0,7)}
+      if(lab instanceof Date){bd=isoLocal(lab).slice(0,10);lab=dl(bd)+" "+bd.slice(0,4);mon=bd.slice(0,7)}
       else{
         lab=String(lab==null?"":lab).trim();
-        var dm=lab.match(/(\d{1,2})/);
-        if(!mon){var mm=lab.match(/([A-Za-z]{3})[a-z]*\s*(\d{4})/);if(mm){var ix=MONTHS.findIndex(function(x){return x.toLowerCase()===mm[1].toLowerCase()});if(ix>=0)mon=mm[2]+"-"+p2(ix+1)}}
-        if(mon&&dm)bd=mon+"-"+p2(+dm[1]);
+        var nd=/^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}|^\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}/.test(lab)?parseTs(lab):null;
+        if(nd){bd=nd.slice(0,10);mon=bd.slice(0,7);lab=dl(bd)+" "+bd.slice(0,4)}
+        else{
+          var dm=lab.match(/(\d{1,2})/);
+          if(!mon){var mm=lab.match(/([A-Za-z]{3})[a-z]*\s*(\d{4})/);if(mm){var ix=MONTHS.findIndex(function(x){return x.toLowerCase()===mm[1].toLowerCase()});if(ix>=0)mon=mm[2]+"-"+p2(ix+1)}}
+          if(mon&&dm)bd=mon+"-"+p2(+dm[1]);
+        }
       }
+      if(!bd&&t){bd=t.slice(0,10);if(!mon)mon=bd.slice(0,7)}
       if(!bd)bd=mon?mon+"-01":"1970-01-01";
       if(!mon)mon=bd.slice(0,7);
-      var t=r["time_delivery"];
-      if(t instanceof Date)t=isoLocal(t);
-      else if(typeof t==="string"){var d=new Date(t.trim().replace(" ","T"));t=isNaN(d)?null:isoLocal(d)}
-      else t=null;
       var sl=r["sla1"]; sl=(typeof sl==="number"&&isFinite(sl))?Math.round(sl):null;
       var sh=cl(r["sharefolder cid"]); if(sh instanceof Date)sh=dl(isoLocal(sh).slice(0,10));
       var fu=cl(r["f/up by cid"]); if(fu instanceof Date)fu=dl(isoLocal(fu).slice(0,10));
@@ -366,7 +384,8 @@ $("file").addEventListener("change",async function(ev){
     S.rows=rows;S.page=0;S.month="ALL";
     S.srcText="Preview from "+f.name+" · "+nf(rows.length)+" rows";
     render();
-    notice(nf(rows.length)+" rows read from "+f.name+". This is a preview on your screen only. To update the live page, download data.json and replace the file on your hosting.","",[["Download data.json",function(){
+    var noT=rows.filter(function(r){return r[6]==null}).length,ds=rows.map(function(r){return r[2]}).sort();
+    notice(nf(rows.length)+" rows read from "+f.name+". Latest batch date: "+ds[ds.length-1]+". Rows without delivery time: "+nf(noT)+". This is a preview on your screen only. To update the live page, download data.json and replace the file on your hosting.","",[["Download data.json",function(){
       var blob=new Blob([JSON.stringify(rows)],{type:"application/json"}),a=document.createElement("a");
       a.href=URL.createObjectURL(blob);a.download="data.json";document.body.appendChild(a);a.click();a.remove();
     },true]]);
